@@ -52,6 +52,11 @@ small{color:#606a76}</style></head><body>
 <div class=row style=margin-top:8px><button onclick=rescan()>Rescan</button>
 <small>Wake a sensor (inflate/deflate) so it appears.</small></div></div>
 
+<div class=card><h2>SWAP / ROTATE TYRES</h2>
+<div class=row><select id=swA></select><b>&harr;</b><select id=swB></select>
+<button onclick=swap()>Swap</button></div>
+<small>Exchanges the sensors (and readings) between two positions.</small></div>
+
 <div class=card><h2>ALARM LIMITS</h2>
 <label>Low pressure (PSI)<input type=number id=lowPsi onchange=setv(this)></label>
 <label>High pressure (PSI)<input type=number id=highPsi onchange=setv(this)></label>
@@ -85,6 +90,11 @@ function setv(el){fetch('/set?'+el.id+'='+encodeURIComponent(el.value));}
 function assign(mac,sel){fetch('/assign?pos='+sel.value+'&mac='+encodeURIComponent(mac)).then(refresh);}
 function unassign(p){fetch('/unassign?pos='+p).then(refresh);}
 function rescan(){fetch('/rescan').then(refresh);}
+function swap(){let a=document.getElementById('swA').value,b=document.getElementById('swB').value;
+ if(a!==b)fetch('/swap?a='+a+'&b='+b).then(refresh);}
+function fillSwap(){let o=POS.map((p,i)=>'<option value='+i+'>'+p+'</option>').join('');
+ document.getElementById('swA').innerHTML=o;document.getElementById('swB').innerHTML=o;
+ document.getElementById('swB').value=2;}
 function put(id,v){let e=document.getElementById(id);if(e&&document.activeElement!==e)e.value=v;}
 async function refresh(){
  let s;try{s=await(await fetch('/state')).json();}catch(e){return;}
@@ -114,7 +124,7 @@ async function refresh(){
  put('pktLen',s.packet.len);put('pIdx',s.packet.pIdx);put('tIdx',s.packet.tIdx);
  put('tempOff',s.packet.tempOff);put('pScale',s.packet.pScale);
 }
-setInterval(refresh,2000);refresh();
+fillSwap();setInterval(refresh,2000);refresh();
 </script></body></html>)HTML";
 
 // ---------------------------------------------------------------------------
@@ -244,6 +254,19 @@ static void handleUnassign() {
   s_server.send(200, "text/plain", "ok");
 }
 
+static void handleSwap() {
+  int a = s_server.arg("a").toInt();
+  int b = s_server.arg("b").toInt();
+  if (a >= 0 && a < POS_COUNT && b >= 0 && b < POS_COUNT && a != b) {
+    bleLock();
+    SensorConfig sc = g_sensors[a]; g_sensors[a] = g_sensors[b]; g_sensors[b] = sc;
+    TyreReading  rd = g_readings[a]; g_readings[a] = g_readings[b]; g_readings[b] = rd;
+    bleUnlock();
+    storageSaveSensors();
+  }
+  s_server.send(200, "text/plain", "ok");
+}
+
 static void handleRescan() { bleClearDiscovered(); s_server.send(200, "text/plain", "ok"); }
 static void handleRoot()   { s_server.send_P(200, "text/html", INDEX_HTML); }
 
@@ -299,6 +322,7 @@ static void startAP() {
   s_server.on("/set",     handleSet);
   s_server.on("/assign",  handleAssign);
   s_server.on("/unassign",handleUnassign);
+  s_server.on("/swap",    handleSwap);
   s_server.on("/rescan",  handleRescan);
   // Common OS connectivity-check URLs -> bounce to the portal.
   s_server.on("/generate_204", handleCaptive);   // Android

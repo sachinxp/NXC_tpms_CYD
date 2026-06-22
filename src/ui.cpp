@@ -610,31 +610,75 @@ static void timeoutsTap(int x,int y){
 }
 
 // ---- SENSORS / PAIRING -----------------------------------------------------
-static const Rect SN_ADD = { 12, 200, 296, 34 };
+static const Rect SN_ADD    = {   6, 200, 180, 34 };
+static const Rect SN_SWAP   = { 194, 200, 120, 34 };
+static const Rect SN_CANCEL = {   6, 200, 308, 34 };   // shown in swap mode
+static bool s_swapMode  = false;
+static int  s_swapFirst = -1;                          // first position picked
+
 static Rect snRow(int i){ int ry=TOPBAR_H+6+i*32; return { 6, ry, SCREEN_W-12, 28 }; }
 static Rect snUnassign(int i){ Rect r=snRow(i); return { r.x+r.w-78, r.y+2, 72, 24 }; }
+
+// Exchange the sensor mapping (and live readings) between two positions.
+static void swapPositions(int a, int b) {
+  bleLock();
+  SensorConfig sc = g_sensors[a]; g_sensors[a] = g_sensors[b]; g_sensors[b] = sc;
+  TyreReading  rd = g_readings[a]; g_readings[a] = g_readings[b]; g_readings[b] = rd;
+  bleUnlock();
+  storageSaveSensors();
+}
+
 static void sensorsFull(){
-  tft.fillScreen(Theme::BG); drawTopBar("Sensors", true);
+  tft.fillScreen(Theme::BG);
+  const char* title = !s_swapMode ? "Sensors"
+                    : (s_swapFirst < 0 ? "Swap: pick 1st tyre" : "Swap: pick 2nd tyre");
+  drawTopBar(title, true);
+
   for(int i=0;i<POS_COUNT;i++){
     Rect r=snRow(i);
-    tft.fillRoundRect(r.x,r.y,r.w,r.h,5,Theme::PANEL);
+    bool sel = (s_swapMode && i==s_swapFirst);
+    tft.fillRoundRect(r.x,r.y,r.w,r.h,5, sel ? Theme::PANEL_HI : Theme::PANEL);
+    if(sel) tft.drawRoundRect(r.x,r.y,r.w,r.h,5,Theme::ACCENT);
     char l[40];
     if(g_sensors[i].mac[0]) snprintf(l,sizeof(l),"%s  %s", posShort(i), g_sensors[i].mac);
     else snprintf(l,sizeof(l),"%s  (unassigned)", posShort(i));
-    text(l, r.x+8, r.y+r.h/2, &fonts::Font2, 1.0f, Theme::TXT, textdatum_t::middle_left);
-    if(g_sensors[i].mac[0]) drawButton(snUnassign(i),"Remove",Theme::PANEL_HI,Theme::RED);
+    text(l, r.x+8, r.y+r.h/2, &fonts::Font2, 1.0f,
+         sel?Theme::ACCENT:Theme::TXT, textdatum_t::middle_left);
+    if(!s_swapMode && g_sensors[i].mac[0]) drawButton(snUnassign(i),"Remove",Theme::PANEL_HI,Theme::RED);
   }
-  drawButton(SN_ADD,"+ Pair a new sensor",Theme::ACCENT,Theme::BG);
+
+  if(s_swapMode){
+    drawButton(SN_CANCEL,"Cancel swap",Theme::PANEL_HI,Theme::TXT);
+  } else {
+    drawButton(SN_ADD,"+ Pair sensor",Theme::ACCENT,Theme::BG);
+    drawButton(SN_SWAP,"Swap tyres",Theme::PANEL_HI,Theme::TXT);
+  }
 }
+
 static void sensorsTap(int x,int y){
-  if (y<TOPBAR_H && x<80){ s_screen=SCR_SETTINGS; s_full=true; return; }
+  if (y<TOPBAR_H && x<80){ s_swapMode=false; s_swapFirst=-1; s_screen=SCR_SETTINGS; s_full=true; return; }
+
+  if(s_swapMode){
+    if(inRect(SN_CANCEL,x,y)){ s_swapMode=false; s_swapFirst=-1; s_full=true; return; }
+    for(int i=0;i<POS_COUNT;i++){
+      if(inRect(snRow(i),x,y)){
+        if(s_swapFirst<0){ s_swapFirst=i; }                 // pick first
+        else if(i==s_swapFirst){ s_swapFirst=-1; }          // tap again = deselect
+        else { swapPositions(s_swapFirst,i); s_swapMode=false; s_swapFirst=-1; } // do it
+        s_full=true; return;
+      }
+    }
+    return;
+  }
+
   for(int i=0;i<POS_COUNT;i++){
     if(g_sensors[i].mac[0] && inRect(snUnassign(i),x,y)){
       bleLock(); g_sensors[i].mac[0]='\0'; g_readings[i]=TyreReading(); bleUnlock();
       storageSaveSensors(); s_full=true; return;
     }
   }
-  if(inRect(SN_ADD,x,y)){ bleClearDiscovered(); s_screen=SCR_SCAN; s_full=true; }
+  if(inRect(SN_ADD,x,y)){ bleClearDiscovered(); s_screen=SCR_SCAN; s_full=true; return; }
+  if(inRect(SN_SWAP,x,y)){ s_swapMode=true; s_swapFirst=-1; s_full=true; }
 }
 
 // ---- PACKET FORMAT ---------------------------------------------------------

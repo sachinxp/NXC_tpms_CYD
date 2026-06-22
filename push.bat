@@ -28,7 +28,7 @@ if errorlevel 1 (
 )
 
 set "MSG=%*"
-if "%MSG%"=="" set "MSG=NX TPMS CYD: UI/alarms/packet editor/Wi-Fi portal, docs, no startup touch cal"
+if "%MSG%"=="" set "MSG=NX TPMS CYD: add tyre swap/rotate (screen + web), docs update"
 
 git add -A
 git commit -m "%MSG%"

@@ -26,6 +26,8 @@ Firmware stack: **NimBLE-Arduino** (BLE) + **LovyanGFX** (ILI9341 + XPT2046) +
   (red dot).
 - Power-on chime, and a **Wi-Fi setup portal** (press BOOT) for boards whose
   touch panel doesn't work — see below.
+- Swap/rotate: exchange the sensors between any two positions (on screen and on
+  the web page) — useful after a tyre rotation.
 - Touch settings: scan & pair sensors, assign positions, thresholds, units,
   brightness (manual + LDR auto), stale/dead timeouts, a live **Packet Format**
   editor (length / indices / temp offset / pressure scale, for new sensor

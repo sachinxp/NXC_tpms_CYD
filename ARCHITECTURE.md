@@ -152,13 +152,17 @@ Reached via **SET**. Each sub-screen has a Back arrow and a Save button.
 | Units | PSI/BAR and °C/°F |
 | Brightness | manual level + Auto (LDR) toggle |
 | Signal Timing | "old reading after" and "no signal after" |
-| Sensors | list of positions; remove (unassign) one; jump to pairing |
+| Sensors | list of positions; remove (unassign) one; **swap** two positions; jump to pairing |
 | Packet Format | length / pressure idx / temp idx / temp offset / pressure scale |
 | About / Reset | packet counter, factory-reset pairings, recalibrate touch |
 
 **Pairing:** Sensors → "Pair a new sensor" → tap a discovered row → pick a free
 position. Assigned sensors disappear from the scan list; positions already taken
 disappear from the picker until removed.
+
+**Swap / rotate:** Sensors → "Swap tyres" → tap two positions to exchange their
+sensors (and live readings) — handy after a tyre rotation. On the web page use
+the **Swap / Rotate Tyres** card. Both call the same swap routine and persist.
 
 ---
 
